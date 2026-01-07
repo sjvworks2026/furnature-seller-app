@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "956684930468",
+    "project_id": "furnature-seller-app",
+    "storage_bucket": "furnature-seller-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:956684930468:android:e5550baeb074d28ed74531",
+        "android_client_info": {
+          "package_name": "com.example.furnature_seller_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBVpLHB3piHOz4xBwD_R7_x3sBIGuq0b_0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

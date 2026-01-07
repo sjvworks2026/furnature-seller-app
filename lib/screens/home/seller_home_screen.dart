@@ -4,7 +4,6 @@ import '../inventory/inventory_screen.dart';
 import '../orders/seller_orders_screen.dart';
 import '../analytics/seller_analytics_screen.dart';
 import '../profile/seller_profile_screen.dart';
-import '../profile/edit_profile_screen.dart';
 
 
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../services/auth_service.dart';
 import '../../theme/seller_colors.dart';
-import '../home/seller_home_screen.dart';
 
 class SellerAuthScreen extends StatefulWidget {
   const SellerAuthScreen({super.key});
@@ -11,6 +12,7 @@ class SellerAuthScreen extends StatefulWidget {
 
 class _SellerAuthScreenState extends State<SellerAuthScreen> {
   bool isLogin = true;
+  bool _loading = false;
 
   bool showLoginPassword = false;
   bool showSignupPassword = false;
@@ -23,51 +25,85 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  final AuthService _authService = AuthService();
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
 
-  void _handleAuthAction() {
-    if (isLogin) {
-      // LOGIN FLOW
-      if (_emailController.text.isEmpty ||
-          _passwordController.text.isEmpty) {
-        _showMessage('Please enter email and password');
-        return;
+  /// 🔥 LOGIN & SIGN-UP FLOW (FIXED)
+  Future<void> _handleAuthAction() async {
+    if (_loading) return;
+
+    setState(() => _loading = true);
+
+    try {
+      if (isLogin) {
+        // 🔐 LOGIN
+        if (_emailController.text.isEmpty ||
+            _passwordController.text.isEmpty) {
+          _showMessage('Please enter email and password');
+          return;
+        }
+
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+        // ✅ AuthWrapper will auto-redirect
+
+      } else {
+        // 📝 SIGN UP
+        if (_storeNameController.text.isEmpty ||
+            _ownerNameController.text.isEmpty ||
+            _emailController.text.isEmpty ||
+            _passwordController.text.isEmpty ||
+            _confirmPasswordController.text.isEmpty) {
+          _showMessage('Please fill all required fields');
+          return;
+        }
+
+        if (_passwordController.text !=
+            _confirmPasswordController.text) {
+          _showMessage('Passwords do not match');
+          return;
+        }
+
+        await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+
+        // 🔥 IMPORTANT: DO NOT AUTO-LOGIN AFTER SIGNUP
+        await FirebaseAuth.instance.signOut();
+
+        setState(() {
+          isLogin = true;
+          _passwordController.clear();
+          _confirmPasswordController.clear();
+        });
+
+        _showMessage(
+          'Registration successful. Please login.',
+        );
       }
+    } on FirebaseAuthException catch (e) {
+      _showMessage(e.message ?? 'Authentication failed');
+    } finally {
+      // 🔥 CRITICAL FIX (prevents button freeze)
+      setState(() => _loading = false);
+    }
+  }
 
-      // ✅ Navigate to Home
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const SellerHomeScreen(),
-        ),
-      );
-    } else {
-      // SIGN UP FLOW
-      if (_storeNameController.text.isEmpty ||
-          _ownerNameController.text.isEmpty ||
-          _emailController.text.isEmpty ||
-          _passwordController.text.isEmpty ||
-          _confirmPasswordController.text.isEmpty) {
-        _showMessage('Please fill all required fields');
-        return;
-      }
-
-      if (_passwordController.text !=
-          _confirmPasswordController.text) {
-        _showMessage('Passwords do not match');
-        return;
-      }
-
-      // ✅ Switch back to Login
-      setState(() {
-        isLogin = true;
-      });
-
-      _showMessage('Registration successful. Please login.');
+  /// 🔐 GOOGLE SIGN-IN
+  Future<void> _handleGoogleSignIn() async {
+    try {
+      await _authService.signInWithGoogle();
+      // ✅ AuthWrapper handles redirect
+    } catch (e) {
+      _showMessage('Google Sign-In failed');
     }
   }
 
@@ -80,9 +116,7 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                /// LOGO + CARD AS ONE UNIT
                 Image.asset(
                   'assets/images/Furnature.png',
                   height: 150,
@@ -90,7 +124,6 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
                 const SizedBox(height: 20),
 
                 Container(
-                  width: double.infinity,
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -161,31 +194,22 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
 
                       const SizedBox(height: 14),
 
-                      if (isLogin)
-                        _buildPasswordField(
-                          controller: _passwordController,
-                          label: 'Password',
-                          show: showLoginPassword,
-                          onToggle: () {
-                            setState(() {
-                              showLoginPassword =
-                              !showLoginPassword;
-                            });
-                          },
-                        ),
-
-                      if (!isLogin)
-                        _buildPasswordField(
-                          controller: _passwordController,
-                          label: 'Password',
-                          show: showSignupPassword,
-                          onToggle: () {
-                            setState(() {
-                              showSignupPassword =
-                              !showSignupPassword;
-                            });
-                          },
-                        ),
+                      _buildPasswordField(
+                        controller: _passwordController,
+                        label: 'Password',
+                        show: isLogin
+                            ? showLoginPassword
+                            : showSignupPassword,
+                        onToggle: () {
+                          setState(() {
+                            isLogin
+                                ? showLoginPassword =
+                            !showLoginPassword
+                                : showSignupPassword =
+                            !showSignupPassword;
+                          });
+                        },
+                      ),
 
                       if (!isLogin) const SizedBox(height: 14),
 
@@ -202,43 +226,28 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
                           },
                         ),
 
-                      if (isLogin)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              _showMessage(
-                                  'Forgot password flow coming soon');
-                            },
-                            child: const Text(
-                              'Forgot Password?',
-                              style: TextStyle(
-                                color: primaryGreen,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
+                      const SizedBox(height: 18),
 
-                      const SizedBox(height: 12),
-
-                      /// 🔥 FIXED BUTTON (ALWAYS RESPONDS)
                       SizedBox(
                         width: double.infinity,
                         height: 50,
                         child: ElevatedButton(
+                          onPressed:
+                          _loading ? null : _handleAuthAction,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primaryGreen,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          onPressed: _handleAuthAction,
-                          child: Text(
+                          child: _loading
+                              ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                              : Text(
                             isLogin ? 'Login' : 'Sign Up',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -247,24 +256,11 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
 
                       const SizedBox(height: 14),
 
-                      /// GOOGLE SIGN IN (UI ONLY)
                       SizedBox(
                         width: double.infinity,
                         height: 48,
                         child: OutlinedButton(
-                          onPressed: () {
-                            _showMessage(
-                                'Google Sign-In coming soon');
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: darkText,
-                            side: BorderSide(
-                              color: Colors.grey.shade300,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
+                          onPressed: _handleGoogleSignIn,
                           child: Row(
                             mainAxisAlignment:
                             MainAxisAlignment.center,
@@ -349,9 +345,8 @@ class _SellerAuthScreenState extends State<SellerAuthScreen> {
         prefixIcon: const Icon(Icons.lock),
         labelText: label,
         suffixIcon: IconButton(
-          icon: Icon(
-            show ? Icons.visibility : Icons.visibility_off,
-          ),
+          icon:
+          Icon(show ? Icons.visibility : Icons.visibility_off),
           onPressed: onToggle,
         ),
         filled: true,

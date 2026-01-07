@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../theme/seller_colors.dart';
-import '../auth/seller_auth_screen.dart';
+import '../../auth/auth_wrapper.dart';
 
 class SellerSplashScreen extends StatefulWidget {
   const SellerSplashScreen({super.key});
@@ -13,14 +14,23 @@ class _SellerSplashScreenState extends State<SellerSplashScreen> {
   @override
   void initState() {
     super.initState();
+    _initApp();
+  }
 
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const SellerAuthScreen()),
-      );
-    });
+  Future<void> _initApp() async {
+    // 🔥 FORCE LOGOUT ON APP START
+    await FirebaseAuth.instance.signOut();
+
+    await Future.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AuthWrapper(),
+      ),
+    );
   }
 
   @override
@@ -31,16 +41,11 @@ class _SellerSplashScreenState extends State<SellerSplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            /// Logo
             Image.asset(
               'assets/images/Furnature.png',
               height: 250,
-              fit: BoxFit.contain,
             ),
-
             const SizedBox(height: 16),
-
-            /// App Name
             const Text(
               'Furnature',
               style: TextStyle(
@@ -49,12 +54,9 @@ class _SellerSplashScreenState extends State<SellerSplashScreen> {
                 color: darkText,
               ),
             ),
-
             const SizedBox(height: 6),
-
-            /// Tagline
             Text(
-              'Sell->Manage->Grow',
+              'Sell→Manage→Grow',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -62,12 +64,10 @@ class _SellerSplashScreenState extends State<SellerSplashScreen> {
                 letterSpacing: 1,
               ),
             ),
-
             const SizedBox(height: 14),
-
-            /// Seller App Badge
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: primaryGreen,
                 borderRadius: BorderRadius.circular(20),
